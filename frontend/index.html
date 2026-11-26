@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FreshBar — Coffee Shop Stock &amp; FEFO Watch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen">
+  <div class="max-w-6xl mx-auto px-4 py-6">
+    <!-- Header -->
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-6 border-b border-stone-200">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">☕</span>
+          <h1 class="text-2xl font-bold tracking-tight text-stone-900">FreshBar</h1>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Track B • Containers</span>
+        </div>
+        <p class="text-sm text-stone-600 mt-1">Daily Barista Shift Stock &amp; FEFO Expiry Watch (stock-service + alert-service)</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="seedBtn" class="px-3 py-2 text-sm font-medium rounded-lg bg-stone-800 text-white hover:bg-stone-700 transition">
+          + Seed Cafe Demo Data
+        </button>
+        <button id="refreshBtn" class="px-3 py-2 text-sm font-medium rounded-lg border border-stone-300 bg-white hover:bg-stone-100 transition">
+          Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-4 gap-4 my-6">
+      <div class="bg-white p-4 rounded-xl border border-stone-200 shadow-sm">
+        <p class="text-xs font-medium text-stone-500 uppercase">Total Batches</p>
+        <p id="statTotal" class="text-2xl font-bold mt-1">0</p>
+      </div>
+      <div class="bg-red-50 p-4 rounded-xl border border-red-200 shadow-sm">
+        <p class="text-xs font-medium text-red-700 uppercase">🔴 Expired (Dispose)</p>
+        <p id="statExpired" class="text-2xl font-bold text-red-700 mt-1">0</p>
+      </div>
+      <div class="bg-amber-50 p-4 rounded-xl border border-amber-200 shadow-sm">
+        <p class="text-xs font-medium text-amber-700 uppercase">🟠 Use First (FEFO)</p>
+        <p id="statFefo" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+      </div>
+      <div class="bg-yellow-50 p-4 rounded-xl border border-yellow-200 shadow-sm">
+        <p class="text-xs font-medium text-yellow-800 uppercase">🟡 Restock (&lt; Par)</p>
+        <p id="statPar" class="text-2xl font-bold text-yellow-800 mt-1">0</p>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Add Batch Form -->
+      <aside class="bg-white p-5 rounded-xl border border-stone-200 shadow-sm h-fit">
+        <h2 class="text-base font-semibold mb-4">Log New Stock Batch</h2>
+        <form id="addForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">Ingredient Name</label>
+            <input id="itemName" required placeholder="e.g., Oatside Oat Milk 1L" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-stone-600 mb-1">Category</label>
+              <select id="category" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg bg-white">
+                <option value="DAIRY">Dairy / Alt-Milk</option>
+                <option value="SYRUP">Syrup / Sauce</option>
+                <option value="BEANS">Espresso Beans</option>
+                <option value="PACKAGING">Packaging (Cups/Lids)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-stone-600 mb-1">Storage Zone</label>
+              <select id="storageZone" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg bg-white">
+                <option value="CHILLER">Chiller (1-4°C)</option>
+                <option value="BAR">Espresso Bar</option>
+                <option value="DRY_STORE">Dry Store</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-medium text-stone-600 mb-1">Qty</label>
+              <input id="qty" type="number" min="0" value="4" required class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-stone-600 mb-1">Par Level</label>
+              <input id="parLevel" type="number" min="0" value="6" required class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-stone-600 mb-1">Unit</label>
+              <input id="unit" value="carton" required class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-stone-600 mb-1">Expiry Date (empty for Packaging)</label>
+            <input id="expiryDate" type="date" class="w-full px-3 py-2 text-sm border border-stone-300 rounded-lg" />
+          </div>
+          <button type="submit" class="w-full py-2.5 text-sm font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 transition">
+            Add Batch
+          </button>
+        </form>
+        <p id="statusMsg" class="text-xs text-stone-500 mt-3"></p>
+      </aside>
+
+      <!-- Inventory Table -->
+      <main class="lg:col-span-2 bg-white p-5 rounded-xl border border-stone-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-base font-semibold">Active Stock (FEFO Sorted)</h2>
+          <div class="flex flex-wrap gap-1.5" id="filterTabs">
+            <button data-cat="ALL" class="filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-900 text-white">All</button>
+            <button data-cat="DAIRY" class="filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200">Dairy</button>
+            <button data-cat="SYRUP" class="filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200">Syrup</button>
+            <button data-cat="BEANS" class="filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200">Beans</button>
+            <button data-cat="PACKAGING" class="filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200">Packaging</button>
+          </div>
+        </div>
+
+        <div id="batchList" class="space-y-3"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    let activeCategory = "ALL";
+    let alertState = { expired: [], fefoUseFirst: [], belowPar: [] };
+
+    function setStatus(msg) {
+      document.getElementById("statusMsg").textContent = msg;
+    }
+
+    function getAlertBadges(item) {
+      const badges = [];
+      if (alertState.expired.some((x) => x.batchId === item.batchId)) {
+        badges.push('<span class="px-2 py-0.5 text-xs font-semibold rounded bg-red-100 text-red-700">EXPIRED</span>');
+      } else if (alertState.fefoUseFirst.some((x) => x.batchId === item.batchId)) {
+        badges.push('<span class="px-2 py-0.5 text-xs font-semibold rounded bg-amber-100 text-amber-800">USE FIRST (FEFO)</span>');
+      }
+      if (alertState.belowPar.some((x) => x.batchId === item.batchId)) {
+        badges.push('<span class="px-2 py-0.5 text-xs font-semibold rounded bg-yellow-100 text-yellow-800">RESTOCK (&lt; PAR)</span>');
+      }
+      if (!badges.length) {
+        badges.push('<span class="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-100 text-emerald-700">SAFE</span>');
+      }
+      return badges.join(" ");
+    }
+
+    async function loadData() {
+      try {
+        const [stockRes, alertRes] = await Promise.all([
+          fetch(`/stock?category=${encodeURIComponent(activeCategory)}`),
+          fetch("/alerts"),
+        ]);
+        const stockData = await stockRes.json();
+        const alerts = alertRes.ok ? await alertRes.json() : { summary: {}, expired: [], fefoUseFirst: [], belowPar: [] };
+
+        alertState = alerts;
+        document.getElementById("statTotal").textContent = alerts.summary?.totalBatches ?? stockData.items.length;
+        document.getElementById("statExpired").textContent = alerts.summary?.expiredCount ?? 0;
+        document.getElementById("statFefo").textContent = alerts.summary?.fefoCount ?? 0;
+        document.getElementById("statPar").textContent = alerts.summary?.belowParCount ?? 0;
+
+        const container = document.getElementById("batchList");
+        if (!stockData.items.length) {
+          container.innerHTML = '<div class="text-sm text-stone-500 py-8 text-center border border-dashed border-stone-200 rounded-lg">No batches yet. Add one on the left or click "Seed Cafe Demo Data".</div>';
+          return;
+        }
+
+        container.innerHTML = stockData.items.map((item) => `
+          <div class="p-4 rounded-xl border border-stone-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-stone-300 transition">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-semibold text-stone-900">${item.itemName}</span>
+                ${getAlertBadges(item)}
+              </div>
+              <p class="text-xs text-stone-500 mt-1">
+                ${item.batchId} • ${item.category} • ${item.storageZone} • Par: ${item.parLevel} ${item.unit} • Expiry: ${item.expiryDate || "N/A"}
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="adjustQty('${item.batchId}', ${Math.max(0, item.qty - 1)})" class="w-8 h-8 rounded-lg border border-stone-300 hover:bg-stone-100 font-bold">-</button>
+              <span class="min-w-[68px] text-center text-sm font-semibold">${item.qty} ${item.unit}</span>
+              <button onclick="adjustQty('${item.batchId}', ${item.qty + 1})" class="w-8 h-8 rounded-lg border border-stone-300 hover:bg-stone-100 font-bold">+</button>
+              <button onclick="deleteBatch('${item.batchId}')" class="ml-2 px-2.5 py-1.5 text-xs font-medium rounded-lg text-red-700 bg-red-50 hover:bg-red-100">Dispose</button>
+            </div>
+          </div>
+        `).join("");
+      } catch (err) {
+        setStatus("Error loading data: " + err.message);
+      }
+    }
+
+    async function adjustQty(batchId, qty) {
+      await fetch(`/stock/${batchId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ qty }),
+      });
+      await loadData();
+    }
+
+    async function deleteBatch(batchId) {
+      await fetch(`/stock/${batchId}`, { method: "DELETE" });
+      setStatus(`Disposed ${batchId}`);
+      await loadData();
+    }
+
+    document.getElementById("addForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const category = document.getElementById("category").value;
+      const payload = {
+        itemName: document.getElementById("itemName").value,
+        category,
+        storageZone: document.getElementById("storageZone").value,
+        qty: Number(document.getElementById("qty").value),
+        parLevel: Number(document.getElementById("parLevel").value),
+        unit: document.getElementById("unit").value,
+        expiryDate: category === "PACKAGING" ? null : (document.getElementById("expiryDate").value || null),
+      };
+      const res = await fetch("/stock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        e.target.reset();
+        setStatus("Batch added!");
+        await loadData();
+      } else {
+        const err = await res.json();
+        setStatus("Error: " + err.error);
+      }
+    });
+
+    document.getElementById("seedBtn").addEventListener("click", async () => {
+      const addDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+      const demo = [
+        { itemName: "Oatside Oat Milk 1L", category: "DAIRY", storageZone: "CHILLER", qty: 4, parLevel: 6, unit: "carton", expiryDate: addDays(2) },
+        { itemName: "Gula Aren House Mix", category: "SYRUP", storageZone: "BAR", qty: 2, parLevel: 2, unit: "bottle", expiryDate: addDays(1) },
+        { itemName: "Arabica House Blend", category: "BEANS", storageZone: "DRY_STORE", qty: 3, parLevel: 2, unit: "kg", expiryDate: addDays(14) },
+        { itemName: "16oz Iced Cups", category: "PACKAGING", storageZone: "DRY_STORE", qty: 2, parLevel: 4, unit: "sleeve", expiryDate: null },
+      ];
+      for (const item of demo) {
+        await fetch("/stock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(item) });
+      }
+      setStatus("Seeded 4 realistic cafe batches.");
+      await loadData();
+    });
+
+    document.getElementById("refreshBtn").addEventListener("click", loadData);
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll(".filter-btn").forEach((b) => {
+          b.className = "filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-100 text-stone-700 hover:bg-stone-200";
+        });
+        btn.className = "filter-btn px-3 py-1 text-xs font-medium rounded-full bg-stone-900 text-white";
+        loadData();
+      });
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
+
