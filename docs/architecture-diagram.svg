@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 500" font-family="Inter, -apple-system, BlinkMacSystemFont, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-dashed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d97706"/>
+    </marker>
+  </defs>
+
+  <rect width="980" height="500" fill="#f8fafc" rx="12"/>
+  <text x="30" y="38" font-size="20" font-weight="700" fill="#0f172a">FreshBar — Track B: AWS Containers Architecture (EC2 + Docker + ECR)</text>
+  <text x="30" y="60" font-size="13" fill="#475569">2 Containerized Microservices • 1 Entity (StockBatch) • 4 CRUD Endpoints + FEFO/Par Alert Route</text>
+
+  <!-- User -->
+  <rect x="30" y="190" width="150" height="90" rx="10" fill="#ffffff" stroke="#0284c7" stroke-width="2"/>
+  <text x="105" y="228" text-anchor="middle" font-size="14" font-weight="700" fill="#0369a1">Barista Browser</text>
+  <text x="105" y="248" text-anchor="middle" font-size="11" fill="#475569">Shift Check Dashboard</text>
+  <text x="105" y="265" text-anchor="middle" font-size="11" fill="#64748b">HTTP :8081</text>
+
+  <!-- VPC Box -->
+  <rect x="230" y="85" width="520" height="385" rx="12" fill="#eff6ff" stroke="#3b82f6" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="248" y="110" font-size="13" font-weight="700" fill="#1d4ed8">AWS VPC (us-east-1a) — Security Group: Allow TCP :8081, :80, :22</text>
+
+  <!-- EC2 Box -->
+  <rect x="255" y="128" width="470" height="320" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+  <text x="275" y="152" font-size="14" font-weight="700" fill="#1e40af">Amazon EC2 (Ubuntu 20.04 • Docker Engine + Compose v2)</text>
+
+  <!-- Nginx -->
+  <rect x="275" y="185" width="145" height="95" rx="8" fill="#ecfdf5" stroke="#10b981" stroke-width="2"/>
+  <text x="347" y="218" text-anchor="middle" font-size="13" font-weight="700" fill="#047857">Nginx + Web UI</text>
+  <text x="347" y="236" text-anchor="middle" font-size="11" fill="#065f46">Port :8081 → :80</text>
+  <text x="347" y="253" text-anchor="middle" font-size="10" fill="#475569">Serves / &amp; proxies API</text>
+
+  <!-- Microservice 1 -->
+  <rect x="475" y="168" width="225" height="75" rx="8" fill="#fff7ed" stroke="#f97316" stroke-width="2"/>
+  <text x="587" y="193" text-anchor="middle" font-size="13" font-weight="700" fill="#c2410c">Container 1: stock-service</text>
+  <text x="587" y="211" text-anchor="middle" font-size="11" fill="#7c2d12">Node.js 20 Alpine (:3001)</text>
+  <text x="587" y="228" text-anchor="middle" font-size="10" fill="#475569">POST / GET / PUT / DELETE /stock</text>
+
+  <!-- Microservice 2 -->
+  <rect x="475" y="262" width="225" height="75" rx="8" fill="#fef2f2" stroke="#ef4444" stroke-width="2"/>
+  <text x="587" y="287" text-anchor="middle" font-size="13" font-weight="700" fill="#b91c1c">Container 2: alert-service</text>
+  <text x="587" y="305" text-anchor="middle" font-size="11" fill="#7f1d1d">Node.js 20 Alpine (:3002)</text>
+  <text x="587" y="322" text-anchor="middle" font-size="10" fill="#475569">GET /alerts (FEFO + Par Watch)</text>
+
+  <!-- Shared Volume -->
+  <rect x="475" y="356" width="225" height="68" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
+  <text x="587" y="383" text-anchor="middle" font-size="13" font-weight="700" fill="#334155">Docker Volume (/data)</text>
+  <text x="587" y="401" text-anchor="middle" font-size="11" fill="#475569">Entity: StockBatch (stock.json)</text>
+
+  <!-- ECR -->
+  <rect x="785" y="150" width="165" height="95" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="867" y="185" text-anchor="middle" font-size="14" font-weight="700" fill="#5b21b6">Amazon ECR</text>
+  <text x="867" y="205" text-anchor="middle" font-size="11" fill="#475569">freshbar-stock-service</text>
+  <text x="867" y="222" text-anchor="middle" font-size="11" fill="#475569">freshbar-alert-service</text>
+
+  <!-- IAM -->
+  <rect x="785" y="295" width="165" height="90" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+  <text x="867" y="330" text-anchor="middle" font-size="13" font-weight="700" fill="#92400e">IAM &amp; Registry Auth</text>
+  <text x="867" y="350" text-anchor="middle" font-size="11" fill="#78350f">AWS STS (voclabs Role)</text>
+  <text x="867" y="367" text-anchor="middle" font-size="10" fill="#78350f">ECR Token + AES-256</text>
+
+  <!-- Arrows -->
+  <line x1="180" y1="235" x2="275" y2="235" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="420" y1="220" x2="475" y2="205" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="420" y1="250" x2="475" y2="295" stroke="#334155" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="530" y1="243" x2="530" y2="356" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="650" y1="356" x2="650" y2="337" stroke="#334155" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="785" y1="198" x2="725" y2="198" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="785" y1="340" x2="725" y2="340" stroke="#d97706" stroke-width="2" stroke-dasharray="5,4" marker-end="url(#arrow-dashed)"/>
+</svg>
