@@ -22,7 +22,9 @@ export function readStore(filePath = DATA_FILE) {
 /** Persist all StockBatch items atomically to disk. */
 export function writeStore(items, filePath = DATA_FILE) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(items, null, 2), "utf8");
+  const tmpPath = `${filePath}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(items, null, 2), "utf8");
+  fs.renameSync(tmpPath, filePath);
 }
 
 function sendJson(res, status, payload) {

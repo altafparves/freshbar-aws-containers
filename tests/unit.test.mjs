@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
-import { handleStockRequest } from "../services/stock-service/server.mjs";
+import { handleStockRequest, writeStore } from "../services/stock-service/server.mjs";
 import { handleAlertRequest, evaluateAlerts } from "../services/alert-service/server.mjs";
 
 function makeTempStore() {
@@ -102,5 +102,15 @@ test("alert-service classifies expired, FEFO use-first, and below-par batches", 
   const httpRes = await invoke(handleAlertRequest, "GET", "/alerts", null, store);
   assert.equal(httpRes.status, 200);
   assert.equal(httpRes.data.summary.totalBatches, 4);
+});
+
+test("writeStore writes atomically via .tmp file and renameSync with no leftover .tmp", (t) => {
+  const store = makeTempStore();
+  const renameSpy = t.mock.method(fs, "renameSync");
+  writeStore([{ batchId: "BAT-1", itemName: "Milk" }], store);
+  assert.equal(renameSpy.mock.callCount(), 1);
+  assert.deepEqual(renameSpy.mock.calls[0].arguments, [`${store}.tmp`, store]);
+  assert.equal(fs.existsSync(`${store}.tmp`), false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(store, "utf8")), [{ batchId: "BAT-1", itemName: "Milk" }]);
 });
 
