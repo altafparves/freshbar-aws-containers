@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { Readable } from "node:stream";
@@ -310,5 +311,64 @@ test("stock-service reads SHIFT_API_KEY from env, validates PUT payloads, and le
     if (prevKey === undefined) delete process.env.SHIFT_API_KEY;
     else process.env.SHIFT_API_KEY = prevKey;
   }
+});
+
+test("stock-service returns 413 JSON over real HTTP socket for >16KB payload", async () => {
+  const store = makeTempStore();
+  const server = http.createServer((req, res) => {
+    handleStockRequest(req, res, store, "").catch((err) => {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: err.message }));
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const { port } = server.address();
+    const res = await fetch(`http://127.0.0.1:${port}/stock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemName: "Milk", notes: "z".repeat(17 * 1024) }),
+    });
+    assert.equal(res.status, 413);
+    const data = await res.json();
+    assert.match(data.error, /16KB/i);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("stock-service returns 400 for null or array JSON bodies on POST and PUT", async () => {
+  const store = makeTempStore();
+
+  const nullPost = await invoke(handleStockRequest, "POST", "/stock", null, store);
+  // Note: invoke(null) sends empty body {}, so test raw JSON null and [] via Readable
+  const sendRaw = async (method, url, rawJson) => {
+    const req = Readable.from([rawJson]);
+    req.method = method;
+    req.url = url;
+    req.headers = { host: "localhost" };
+    let statusCode = 200;
+    let out = "";
+    const res = {
+      writeHead(s) { statusCode = s; },
+      end(c) { out = c || ""; },
+    };
+    await handleStockRequest(req, res, store, "");
+    return { status: statusCode, data: JSON.parse(out) };
+  };
+
+  assert.equal(nullPost.status, 400);
+  const rawNullPost = await sendRaw("POST", "/stock", "null");
+  assert.equal(rawNullPost.status, 400);
+
+  const created = await invoke(handleStockRequest, "POST", "/stock", { itemName: "Oat Milk" }, store, {}, "");
+  assert.equal(created.status, 201);
+  const id = created.data.item.batchId;
+
+  const rawNullPut = await sendRaw("PUT", `/stock/${id}`, "null");
+  assert.equal(rawNullPut.status, 400);
+  const rawArrPut = await sendRaw("PUT", `/stock/${id}`, "[]");
+  assert.equal(rawArrPut.status, 400);
 });
 

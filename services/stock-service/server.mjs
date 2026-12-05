@@ -29,12 +29,16 @@ export function writeStore(items, filePath = DATA_FILE) {
 }
 
 function sendJson(res, status, payload) {
-  res.writeHead(status, {
+  const headers = {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, X-API-Key",
-  });
+  };
+  if (status === 413) {
+    headers.Connection = "close";
+  }
+  res.writeHead(status, headers);
   res.end(JSON.stringify(payload));
 }
 
@@ -52,7 +56,7 @@ function parseBody(req) {
         settled = true;
         const err = new Error("Request body exceeds 16KB limit");
         err.status = 413;
-        req.destroy?.();
+        req.pause?.();
         return reject(err);
       }
       chunks.push(buf);
@@ -91,6 +95,9 @@ function isValidCalendarDate(dateStr) {
 }
 
 function validateBatchInput(body, isUpdate = false) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "request body must be a JSON object";
+  }
   if (!isUpdate && body.itemName === undefined) {
     return "itemName is required";
   }
@@ -256,6 +263,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     });
   });
   server.listen(PORT, () => {
+    if (!process.env.SHIFT_API_KEY) {
+      console.warn("WARNING: SHIFT_API_KEY is not set; write endpoints are unauthenticated");
+    }
     console.log(`freshbar-stock-service listening on port ${PORT}`);
   });
 }
