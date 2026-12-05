@@ -178,3 +178,60 @@ test("stock-service enforces X-API-Key on write routes while keeping GET/health/
   assert.equal(optRes.status, 200);
 });
 
+test("stock-service allows X-API-Key in CORS headers and enforces 16KB body cap and strict validation", async () => {
+  const store = makeTempStore();
+
+  // CORS preflight includes X-API-Key
+  const optRes = await invoke(handleStockRequest, "OPTIONS", "/stock", null, store);
+  assert.equal(optRes.status, 200);
+  assert.equal(optRes.headers["Access-Control-Allow-Headers"], "Content-Type, X-API-Key");
+
+  // >16KB body returns 413
+  const bigRes = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Milk", notes: "x".repeat(17 * 1024) },
+    store
+  );
+  assert.equal(bigRes.status, 413);
+
+  // itemName > 80 chars returns 400
+  const longNameRes = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "A".repeat(81), category: "DAIRY" },
+    store
+  );
+  assert.equal(longNameRes.status, 400);
+
+  // unit > 24 chars or empty returns 400
+  const longUnitRes = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", unit: "u".repeat(25) },
+    store
+  );
+  assert.equal(longUnitRes.status, 400);
+  const emptyUnitRes = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", unit: "   " },
+    store
+  );
+  assert.equal(emptyUnitRes.status, 400);
+
+  // Invalid calendar expiryDate (e.g. 2026-02-30) returns 400
+  const badDateRes = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", expiryDate: "2026-02-30" },
+    store
+  );
+  assert.equal(badDateRes.status, 400);
+});
+

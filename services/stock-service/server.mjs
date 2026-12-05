@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 
 const PORT = Number(process.env.PORT || 3001);
 const DATA_FILE = process.env.DATA_FILE || "/data/stock.json";
+const MAX_BODY_BYTES = 16 * 1024;
 const VALID_CATEGORIES = new Set(["DAIRY", "SYRUP", "BEANS", "PACKAGING"]);
 const VALID_ZONES = new Set(["CHILLER", "BAR", "DRY_STORE"]);
 
@@ -32,16 +33,34 @@ function sendJson(res, status, payload) {
     "Content-Type": "application/json",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Headers": "Content-Type, X-API-Key",
   });
   res.end(JSON.stringify(payload));
 }
 
 function parseBody(req) {
   return new Promise((resolve, reject) => {
-    let data = "";
-    req.on("data", (chunk) => (data += chunk));
+    const chunks = [];
+    let bytes = 0;
+    let settled = false;
+
+    req.on("data", (chunk) => {
+      if (settled) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      bytes += buf.length;
+      if (bytes > MAX_BODY_BYTES) {
+        settled = true;
+        const err = new Error("Request body exceeds 16KB limit");
+        err.status = 413;
+        req.destroy?.();
+        return reject(err);
+      }
+      chunks.push(buf);
+    });
     req.on("end", () => {
+      if (settled) return;
+      settled = true;
+      const data = Buffer.concat(chunks).toString("utf8");
       if (!data) return resolve({});
       try {
         resolve(JSON.parse(data));
@@ -49,13 +68,41 @@ function parseBody(req) {
         reject(new Error("Invalid JSON body"));
       }
     });
-    req.on("error", reject);
+    req.on("error", (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    });
   });
 }
 
+function isValidCalendarDate(dateStr) {
+  if (typeof dateStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    return false;
+  }
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    !Number.isNaN(dt.getTime()) &&
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
 function validateBatchInput(body, isUpdate = false) {
-  if (!isUpdate && (!body.itemName || typeof body.itemName !== "string" || !body.itemName.trim())) {
+  if (!isUpdate && body.itemName === undefined) {
     return "itemName is required";
+  }
+  if (body.itemName !== undefined) {
+    if (typeof body.itemName !== "string" || !body.itemName.trim() || body.itemName.trim().length > 80) {
+      return "itemName must be 1-80 characters";
+    }
+  }
+  if (body.unit !== undefined) {
+    if (typeof body.unit !== "string" || !body.unit.trim() || body.unit.trim().length > 24) {
+      return "unit must be 1-24 characters";
+    }
   }
   if (body.category !== undefined && !VALID_CATEGORIES.has(body.category)) {
     return "category must be DAIRY, SYRUP, BEANS, or PACKAGING";
@@ -73,8 +120,8 @@ function validateBatchInput(body, isUpdate = false) {
     return "parLevel must be a non-negative number";
   }
   if (body.expiryDate !== undefined && body.expiryDate !== null) {
-    if (typeof body.expiryDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(body.expiryDate)) {
-      return "expiryDate must be YYYY-MM-DD or null";
+    if (!isValidCalendarDate(body.expiryDate)) {
+      return "expiryDate must be a valid YYYY-MM-DD calendar date or null";
     }
   }
   return null;
@@ -134,7 +181,7 @@ export async function handleStockRequest(req, res, filePath = DATA_FILE, apiKey 
     try {
       body = await parseBody(req);
     } catch (err) {
-      return sendJson(res, 400, { error: err.message });
+      return sendJson(res, err.status || 400, { error: err.message });
     }
     const validationError = validateBatchInput(body, false);
     if (validationError) return sendJson(res, 400, { error: validationError });
@@ -162,7 +209,7 @@ export async function handleStockRequest(req, res, filePath = DATA_FILE, apiKey 
     try {
       body = await parseBody(req);
     } catch (err) {
-      return sendJson(res, 400, { error: err.message });
+      return sendJson(res, err.status || 400, { error: err.message });
     }
     const validationError = validateBatchInput(body, true);
     if (validationError) return sendJson(res, 400, { error: validationError });
