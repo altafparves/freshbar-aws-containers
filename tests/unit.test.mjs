@@ -235,3 +235,24 @@ test("stock-service allows X-API-Key in CORS headers and enforces 16KB body cap 
   assert.equal(badDateRes.status, 400);
 });
 
+test("alert-service handles /health and missing or empty stock.json gracefully", async () => {
+  const missingStore = makeTempStore();
+
+  const healthRes = await invoke(handleAlertRequest, "GET", "/health", null, missingStore);
+  assert.equal(healthRes.status, 200);
+  assert.deepEqual(healthRes.data, { service: "alert-service", status: "ok" });
+
+  const missingRes = await invoke(handleAlertRequest, "GET", "/alerts", null, missingStore);
+  assert.equal(missingRes.status, 200);
+  assert.equal(missingRes.data.summary.totalBatches, 0);
+  assert.deepEqual(missingRes.data.expired, []);
+  assert.deepEqual(missingRes.data.fefoUseFirst, []);
+  assert.deepEqual(missingRes.data.belowPar, []);
+
+  // Empty file
+  fs.writeFileSync(missingStore, "   ", "utf8");
+  const emptyRes = await invoke(handleAlertRequest, "GET", "/alerts", null, missingStore);
+  assert.equal(emptyRes.status, 200);
+  assert.equal(emptyRes.data.summary.totalBatches, 0);
+});
+
