@@ -256,3 +256,59 @@ test("alert-service handles /health and missing or empty stock.json gracefully",
   assert.equal(emptyRes.data.summary.totalBatches, 0);
 });
 
+test("stock-service reads SHIFT_API_KEY from env, validates PUT payloads, and leaves no .tmp files", async () => {
+  const store = makeTempStore();
+  const prevKey = process.env.SHIFT_API_KEY;
+  process.env.SHIFT_API_KEY = "env-pin-42";
+  try {
+    // Missing key uses process.env.SHIFT_API_KEY -> 401
+    const unauth = await invoke(
+      handleStockRequest,
+      "POST",
+      "/stock",
+      { itemName: "Matcha", category: "BEANS", qty: 3, parLevel: 2, unit: "tin", expiryDate: "2024-02-29" },
+      store
+    );
+    assert.equal(unauth.status, 401);
+
+    // Valid env key -> 201 and no leftover .tmp
+    const created = await invoke(
+      handleStockRequest,
+      "POST",
+      "/stock",
+      { itemName: "Matcha", category: "BEANS", qty: 3, parLevel: 2, unit: "tin", expiryDate: "2024-02-29" },
+      store,
+      { "x-api-key": "env-pin-42" }
+    );
+    assert.equal(created.status, 201);
+    assert.equal(fs.existsSync(`${store}.tmp`), false);
+
+    const id = created.data.item.batchId;
+
+    // PUT validation: >80 char itemName -> 400, >16KB -> 413
+    const badPutName = await invoke(
+      handleStockRequest,
+      "PUT",
+      `/stock/${id}`,
+      { itemName: "X".repeat(81) },
+      store,
+      { "x-api-key": "env-pin-42" }
+    );
+    assert.equal(badPutName.status, 400);
+
+    const bigPut = await invoke(
+      handleStockRequest,
+      "PUT",
+      `/stock/${id}`,
+      { notes: "y".repeat(17 * 1024) },
+      store,
+      { "x-api-key": "env-pin-42" }
+    );
+    assert.equal(bigPut.status, 413);
+    assert.equal(fs.existsSync(`${store}.tmp`), false);
+  } finally {
+    if (prevKey === undefined) delete process.env.SHIFT_API_KEY;
+    else process.env.SHIFT_API_KEY = prevKey;
+  }
+});
+
