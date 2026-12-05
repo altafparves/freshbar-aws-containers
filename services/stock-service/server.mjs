@@ -90,8 +90,18 @@ function sortFefo(items) {
   });
 }
 
+function isAuthorized(req, expectedKey) {
+  if (!expectedKey) return true;
+  const provided = req.headers?.["x-api-key"];
+  if (typeof provided !== "string") return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expectedKey, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
 /** Handle HTTP CRUD requests for /stock and /health. */
-export async function handleStockRequest(req, res, filePath = DATA_FILE) {
+export async function handleStockRequest(req, res, filePath = DATA_FILE, apiKey = process.env.SHIFT_API_KEY || "") {
   const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
   const parts = url.pathname.split("/").filter(Boolean);
 
@@ -102,6 +112,10 @@ export async function handleStockRequest(req, res, filePath = DATA_FILE) {
 
   if (parts[0] !== "stock") {
     return sendJson(res, 404, { error: "Route not found" });
+  }
+
+  if (["POST", "PUT", "DELETE"].includes(req.method) && !isAuthorized(req, apiKey)) {
+    return sendJson(res, 401, { error: "Unauthorized: invalid or missing X-API-Key" });
   }
 
   const batchId = parts[1];

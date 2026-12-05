@@ -12,26 +12,28 @@ function makeTempStore() {
   return path.join(dir, "stock.json");
 }
 
-async function invoke(handler, method, url, body, dataFile) {
+async function invoke(handler, method, url, body, dataFile, headers = {}, apiKey = undefined) {
   const payload = body ? JSON.stringify(body) : "";
   const req = Readable.from(payload ? [payload] : []);
   req.method = method;
   req.url = url;
-  req.headers = { host: "localhost" };
+  req.headers = { host: "localhost", ...headers };
 
   let statusCode = 200;
+  let statusHeaders = {};
   let raw = "";
   const res = {
-    writeHead(status) {
+    writeHead(status, resHeaders = {}) {
       statusCode = status;
+      statusHeaders = resHeaders;
     },
     end(chunk) {
       raw = chunk || "";
     },
   };
 
-  await handler(req, res, dataFile);
-  return { status: statusCode, data: raw ? JSON.parse(raw) : null };
+  await handler(req, res, dataFile, apiKey);
+  return { status: statusCode, headers: statusHeaders, data: raw ? JSON.parse(raw) : null };
 }
 
 test("stock-service supports full CRUD lifecycle and FEFO sorting", async () => {
@@ -112,5 +114,67 @@ test("writeStore writes atomically via .tmp file and renameSync with no leftover
   assert.deepEqual(renameSpy.mock.calls[0].arguments, [`${store}.tmp`, store]);
   assert.equal(fs.existsSync(`${store}.tmp`), false);
   assert.deepEqual(JSON.parse(fs.readFileSync(store, "utf8")), [{ batchId: "BAT-1", itemName: "Milk" }]);
+});
+
+test("stock-service enforces X-API-Key on write routes while keeping GET/health/OPTIONS open", async () => {
+  const store = makeTempStore();
+  const pin = "1234";
+
+  // POST without key -> 401
+  const noKeyPost = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", category: "DAIRY", qty: 5, parLevel: 6, unit: "carton" },
+    store,
+    {},
+    pin
+  );
+  assert.equal(noKeyPost.status, 401);
+
+  // POST with wrong key -> 401
+  const badKeyPost = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", category: "DAIRY", qty: 5, parLevel: 6, unit: "carton" },
+    store,
+    { "x-api-key": "9999" },
+    pin
+  );
+  assert.equal(badKeyPost.status, 401);
+
+  // POST with valid key -> 201
+  const okPost = await invoke(
+    handleStockRequest,
+    "POST",
+    "/stock",
+    { itemName: "Fresh Milk", category: "DAIRY", qty: 5, parLevel: 6, unit: "carton" },
+    store,
+    { "x-api-key": pin },
+    pin
+  );
+  assert.equal(okPost.status, 201);
+  const batchId = okPost.data.item.batchId;
+
+  // PUT without key -> 401, with key -> 200
+  const noKeyPut = await invoke(handleStockRequest, "PUT", `/stock/${batchId}`, { qty: 8 }, store, {}, pin);
+  assert.equal(noKeyPut.status, 401);
+  const okPut = await invoke(handleStockRequest, "PUT", `/stock/${batchId}`, { qty: 8 }, store, { "x-api-key": pin }, pin);
+  assert.equal(okPut.status, 200);
+
+  // DELETE without key -> 401, with key -> 200
+  const noKeyDel = await invoke(handleStockRequest, "DELETE", `/stock/${batchId}`, null, store, {}, pin);
+  assert.equal(noKeyDel.status, 401);
+  const okDel = await invoke(handleStockRequest, "DELETE", `/stock/${batchId}`, null, store, { "x-api-key": pin }, pin);
+  assert.equal(okDel.status, 200);
+
+  // GET /stock, GET /health, OPTIONS remain open without key
+  const getStock = await invoke(handleStockRequest, "GET", "/stock", null, store, {}, pin);
+  assert.equal(getStock.status, 200);
+  const getHealth = await invoke(handleStockRequest, "GET", "/health", null, store, {}, pin);
+  assert.equal(getHealth.status, 200);
+  const optRes = await invoke(handleStockRequest, "OPTIONS", "/stock", null, store, {}, pin);
+  assert.equal(optRes.status, 200);
 });
 
