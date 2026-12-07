@@ -1,4 +1,4 @@
-# Week 12 Deployment Plan — AWS Academy (Track B: EC2 + Docker + ECR)
+# Week 12 Deployment Plan: AWS Academy (Track B: EC2 + Docker + ECR)
 
 ## 1. Local Build & Verification (Pre-AWS)
 1. Run unit tests:

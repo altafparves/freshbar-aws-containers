@@ -1,0 +1,18 @@
+✔ stock-service supports full CRUD lifecycle and FEFO sorting (16.092375ms)
+✔ stock-service returns 400 for invalid input and 404 for unknown batchId (0.334584ms)
+✔ alert-service classifies expired, FEFO use-first, and below-par batches (0.5115ms)
+✔ writeStore writes atomically via .tmp file and renameSync with no leftover .tmp (1.047125ms)
+✔ stock-service enforces X-API-Key on write routes while keeping GET/health/OPTIONS open (1.027166ms)
+✔ stock-service allows X-API-Key in CORS headers and enforces 16KB body cap and strict validation (0.717208ms)
+✔ alert-service handles /health and missing or empty stock.json gracefully (0.417833ms)
+✔ stock-service reads SHIFT_API_KEY from env, validates PUT payloads, and leaves no .tmp files (0.872375ms)
+✔ stock-service returns 413 JSON over real HTTP socket for >16KB payload (18.821042ms)
+✔ stock-service returns 400 for null or array JSON bodies on POST and PUT (0.728666ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 99.991166

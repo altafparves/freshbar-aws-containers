@@ -1,0 +1,50 @@
+=== FreshBar Week 14 Verification ===
+Time:    2026-12-06T11:58:25Z
+Host:    ip-10-16-10-238
+Target:  http://127.0.0.1:8081   Compose: compose.prod.yaml
+
+--- Suite A: API CRUD & Alerts ---
+  [PASS] POST /stock (got 201)
+  created batchId=BAT-D61C56
+  [PASS] GET /stock (got 200)
+  [PASS] PUT /stock/BAT-D61C56 (got 200)
+  [PASS] GET /alerts (got 200)
+  [PASS] alerts payload has fefoUseFirst/belowPar/expired
+  alerts summary: "summary":{"totalBatches":9,"expiredCount":0,"fefoCount":5,"belowParCount":4}
+  [PASS] DELETE /stock/BAT-D61C56 (got 200)
+  [PASS] DELETE again -> not found (got 404)
+
+--- Suite B: Security ---
+  [PASS] POST without X-API-Key (got 401)
+  [PASS] POST with wrong X-API-Key (got 401)
+  [PASS] POST invalid category (got 400)
+  [PASS] POST malformed JSON (got 400)
+  [PASS] GET stays public (read-only) (got 200)
+  [PASS] header X-Content-Type-Options present
+  [PASS] header X-Frame-Options present
+  [PASS] header Referrer-Policy present
+  [PASS] header Content-Security-Policy present
+  [PASS] Nginx version hidden
+  [PASS] freshbar-stock-service runs as (got node)
+  [PASS] freshbar-alert-service runs as (got node)
+  [PASS] host port :3001 not published (connection refused)
+  [PASS] host port :3002 not published (connection refused)
+freshbar-web-gateway: Up 8 minutes (healthy)
+freshbar-alert-service: Up 8 minutes (healthy)
+freshbar-stock-service: Up 8 minutes (healthy)
+
+--- Suite C: Data Persistence ---
+  marker batchId=BAT-DD29A4
+  [PASS] marker batch created
+  [PASS] marker present after 'docker compose restart'
+  [PASS] marker present after 'docker compose down' + 'up -d' (volume kept)
+
+--- Suite D: Failure & Recovery ---
+  [PASS] alerts unavailable while alert-service stopped (HTTP 502)
+  [PASS] nginx gateway still up (got 200)
+  [PASS] stock writes still work (isolated failure) (got 201)
+  [PASS] alert-service recovered
+  [PASS] GET /alerts after recovery (got 200)
+
+=== RESULT: 29 passed, 0 failed ===
+ALL SUITES PASS

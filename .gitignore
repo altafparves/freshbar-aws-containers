@@ -6,3 +6,6 @@ data/
 
 .worktrees/
 .superpowers/
+*.pem
+/w14-verification-log.txt
+/node-test-output.txt
