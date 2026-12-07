@@ -77,6 +77,13 @@ Nginx also applies rate limiting (10 req/s per IP, burst 20, then `429`) and sec
 - Security Group exposes only 22 (my IP) and 8081. Verified from outside: ports 3001 and 3002 time out.
 - No credentials in the repo. `.env` and `*.pem` are git-ignored, and ECR login used short-lived credentials that were removed afterwards.
 
+### Why a Shift PIN instead of user login?
+
+FreshBar runs on one shared tablet behind the counter, used by whoever is on shift. Full login (Amazon Cognito or a user table) would add a user store, token handling and a sign-in screen that slows a barista during a rush, for a single-entity app in a lab with a fixed budget. The PIN is a shared secret checked in constant time (`crypto.timingSafeEqual`) on every write, kept in `.env` (never in git), and reads stay public so the queue is always visible.
+
+- **Trade-off:** no per-person audit trail, and the PIN travels over HTTP in this lab.
+- **Upgrade path:** a Cognito user pool behind an ALB with ACM TLS, so each barista signs in and every write is attributable.
+
 ## Dependencies and configuration
 
 | Item | Detail |
@@ -167,7 +174,7 @@ All of this was done after the evidence and the video were captured (see `11-cle
 - **HTTP only, no TLS:** Learner Lab has no domain or certificate, so the Shift PIN travels in clear text. Production would use an ALB + ACM.
 - **Single instance:** no high availability; data lives on one instance's disk and is removed at cleanup.
 - **No instance IAM role:** ECR login used short-lived lab credentials; an instance profile would be better practice.
-- **Shared PIN, not user accounts:** no per-barista audit trail.
+- **Shared PIN, not user accounts:** no per-barista audit trail (see [why a PIN](#why-a-shift-pin-instead-of-user-login)).
 
 ## Project structure
 
