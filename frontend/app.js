@@ -278,7 +278,7 @@ function renderBatchList() {
       "empty-state",
       state.items.length
         ? "No batches match the active filter. Click Clear to view all."
-        : 'No batches yet. Add one on the left or click "Seed Demo".'
+        : "No batches yet. Log a stock batch on the left to get started."
     );
     container.appendChild(empty);
     return;
@@ -516,25 +516,6 @@ function wireEvents() {
   document.getElementById("editCancelBtn").addEventListener("click", closeEditModal);
   document.getElementById("editModal").addEventListener("click", (e) => {
     if (e.target.id === "editModal") closeEditModal();
-  });
-
-  document.getElementById("seedBtn").addEventListener("click", async () => {
-    const addDays = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-    const demo = [
-      { itemName: "Oatside Oat Milk 1L", category: "DAIRY", storageZone: "CHILLER", qty: 4, parLevel: 6, unit: "carton", expiryDate: addDays(2) },
-      { itemName: "Gula Aren House Mix", category: "SYRUP", storageZone: "BAR", qty: 2, parLevel: 2, unit: "bottle", expiryDate: addDays(1) },
-      { itemName: "Arabica House Blend", category: "BEANS", storageZone: "DRY_STORE", qty: 3, parLevel: 2, unit: "kg", expiryDate: addDays(14) },
-      { itemName: "16oz Iced Cups", category: "PACKAGING", storageZone: "DRY_STORE", qty: 2, parLevel: 4, unit: "sleeve", expiryDate: null },
-    ];
-    try {
-      for (const item of demo) {
-        await apiWrite("/stock", "POST", item);
-      }
-      setStatus("Seeded 4 realistic cafe batches.");
-      await loadData();
-    } catch {
-      // 401 handled in apiWrite
-    }
   });
 
   document.getElementById("refreshBtn").addEventListener("click", async () => {
